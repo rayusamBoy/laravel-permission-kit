@@ -1,5 +1,6 @@
 <?php
 
+use PermissionKit\Services\PermissionDefinitionResolver;
 use PermissionKit\Services\PermissionManifest;
 use PermissionKit\Support\PermissionDefinition;
 
@@ -7,7 +8,10 @@ beforeEach(function () {
     $GLOBALS['permissionKitManifestPath'] = sys_get_temp_dir()
         .'/permission-kit-tests/'.uniqid().'/permissions.php';
 
-    $GLOBALS['permissionKitManifest'] = new PermissionManifest($GLOBALS['permissionKitManifestPath']);
+    $GLOBALS['permissionKitManifest'] = new PermissionManifest(
+        $GLOBALS['permissionKitManifestPath'],
+        app(PermissionDefinitionResolver::class),
+    );
 });
 
 afterEach(function () {

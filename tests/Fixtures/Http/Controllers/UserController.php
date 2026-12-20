@@ -16,6 +16,11 @@ class UserController extends Controller
         return 'ok';
     }
 
+    public function list()
+    {
+        return 'ok';
+    }
+
     public function show($id)
     {
         return 'ok';

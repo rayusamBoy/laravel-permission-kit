@@ -18,10 +18,11 @@ class PermissionCollector
     public function __construct(
         protected Scanner $scanner,
         protected ContextResolver $resolver,
+        protected PermissionDefinitionResolver $definitionResolver,
     ) {}
 
     /**
-     * @return Collection<int, PermissionDefinition>
+     * @return Collection<int, Collection<int, PermissionDefinition>>
      */
     public function collect(?string $context_key = null): Collection
     {
@@ -32,7 +33,10 @@ class PermissionCollector
             $all = $all->merge($this->scanContext($key, $config));
         }
 
-        return $all->unique('name')->values();
+        return $this->definitionResolver
+            ->resolve($all)
+            ->unique('name')
+            ->values();
     }
 
     /**
@@ -54,7 +58,7 @@ class PermissionCollector
     }
 
     /**
-     * @return Collection<int, PermissionDefinition>
+     * @return Collection<int, Collection<int, PermissionDefinition>>
      */
     protected function scanContext(string $key, array $config): Collection
     {

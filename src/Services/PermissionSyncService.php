@@ -14,6 +14,7 @@ class PermissionSyncService
 {
     public function __construct(
         protected PermissionRegistrar $registrar,
+        protected PermissionDefinitionResolver $definitionResolver,
         protected string $guard_name = 'web',
     ) {}
 
@@ -98,10 +99,17 @@ class PermissionSyncService
     {
         $mode ??= (string) config('permission-kit.sync_mode', 'update');
         $report = new SyncReport;
+
+        // Resolve competing methods, then deduplicate by permission name.
+        // Spatie identifies permissions by name and guard, not context.
+        $definitions = $this->definitionResolver
+            ->resolve(collect($definitions))
+            ->unique('name')
+            ->values();
+
         $seen_names = [];
 
         // Clear the cache BEFORE we start to ensure we are working with fresh DB state.
-        // This prevents the "PermissionAlreadyExists" exception during Tenant creation.
         $this->registrar->forgetCachedPermissions();
 
         foreach ($definitions as $definition) {

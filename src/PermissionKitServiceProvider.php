@@ -15,6 +15,7 @@ use PermissionKit\Contracts\Scanner;
 use PermissionKit\Http\Middleware\EnforceControllerPermissions;
 use PermissionKit\Http\Middleware\EnsurePermission;
 use PermissionKit\Services\ControllerScanner;
+use PermissionKit\Services\PermissionDefinitionResolver;
 use PermissionKit\Services\PermissionManifest;
 use PermissionKit\Services\PermissionNameBuilder;
 use PermissionKit\Services\PermissionSyncService;
@@ -39,14 +40,14 @@ class PermissionKitServiceProvider extends ServiceProvider
 
         $this->app->singleton(PermissionSyncService::class, fn (Application $app) => new PermissionSyncService(
             $app->make(PermissionRegistrar::class),
+            $app->make(PermissionDefinitionResolver::class),
             (string) config('permission-kit.guard', 'web'),
         ));
 
-        $this->app->singleton(PermissionManifest::class, function ($app) {
-            $path = (string) config('permission-kit.manifest_path', '');
-
-            return new PermissionManifest($path);
-        });
+        $this->app->singleton(PermissionManifest::class, fn ($app) => new PermissionManifest(
+            config('permission-kit.manifest_path'),
+            $app->make(PermissionDefinitionResolver::class),
+        ));
     }
 
     public function boot(): void

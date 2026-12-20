@@ -34,7 +34,10 @@ use PermissionKit\Support\PermissionDefinition;
  */
 class PermissionManifest
 {
-    public function __construct(protected string $path) {}
+    public function __construct(
+        protected string $path,
+        protected PermissionDefinitionResolver $definitionResolver,
+    ) {}
 
     public function path(): string
     {
@@ -73,6 +76,8 @@ class PermissionManifest
     {
         $existing = $merge ? $this->load() : [];
         $grouped = [];
+
+        $definitions = $this->definitionResolver->resolve($definitions);
 
         foreach ($definitions as $definition) {
             $existing_entry = $this->findInData(
@@ -159,7 +164,7 @@ class PermissionManifest
             }
         }
 
-        return $definitions;
+        return $this->definitionResolver->resolve($definitions);
     }
 
     /**

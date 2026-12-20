@@ -1,6 +1,7 @@
 <?php
 
 use PermissionKit\Services\PermissionCollector;
+use PermissionKit\Services\PermissionDefinitionResolver;
 use PermissionKit\Services\PermissionManifest;
 use PermissionKit\Services\PermissionSyncService;
 use PermissionKit\Support\PermissionDefinition;
@@ -29,6 +30,44 @@ it('does not duplicate permissions on second sync', function () {
         ->and($report->unchanged)->not->toBeEmpty();
 
     expect(Permission::where('name', 'users.view')->count())->toBe(1);
+});
+
+it('syncs only one permission when contexts share the same permission name', function () {
+    $definitions = collect([
+        new PermissionDefinition(
+            name: 'users.view',
+            label: 'Central Users',
+            description: 'Central users description',
+            context: 'central',
+            controller: 'UserController',
+            method: 'index',
+        ),
+        new PermissionDefinition(
+            name: 'users.view',
+            label: 'Tenant Users',
+            description: 'Tenant users description',
+            context: 'tenant',
+            controller: 'UserController',
+            method: 'index',
+        ),
+    ]);
+
+    $sync = app(PermissionSyncService::class);
+
+    $report = $sync->sync($definitions);
+
+    expect($report->created)->toBe(['users.view']);
+
+    expect(Permission::where('name', 'users.view')
+        ->where('guard_name', 'web')
+        ->count())->toBe(1);
+
+    $this->assertDatabaseHas('permissions', [
+        'name' => 'users.view',
+        'guard_name' => 'web',
+        'label' => 'Central Users',
+        'description' => 'Central users description',
+    ]);
 });
 
 it('supports dry run', function () {
@@ -85,7 +124,10 @@ it('syncs only the selected context when using an existing manifest', function (
     $directory = sys_get_temp_dir().'/permission-kit-sync-tests/'.uniqid();
     $manifestPath = "$directory/permissions.php";
 
-    $manifest = new PermissionManifest($manifestPath);
+    $manifest = new PermissionManifest(
+        $manifestPath,
+        app(PermissionDefinitionResolver::class),
+    );
 
     $manifest->save(collect([
         new PermissionDefinition(

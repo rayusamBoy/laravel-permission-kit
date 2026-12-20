@@ -11,7 +11,6 @@ use PermissionKit\Contracts\NamingStrategy;
 use PermissionKit\Contracts\Scanner;
 use PermissionKit\Exceptions\ScannerException;
 use PermissionKit\Support\Context;
-use PermissionKit\Support\PermissionDefinition;
 use ReflectionClass;
 use ReflectionMethod;
 
@@ -25,7 +24,7 @@ class ControllerScanner implements Scanner
     ) {}
 
     /**
-     * @return Collection<int, PermissionDefinition>
+     * @return Collection<int, \PermissionKit\Support\PermissionDefinition>
      */
     public function scan(Context $context): Collection
     {

@@ -1,7 +1,8 @@
 # Laravel Permission Kit
 
-[![PHP](https://img.shields.io/badge/PHP-8.3%2B-777BB4.svg)](https://www.php.net/)
+[![PHP](https://img.shields.io/badge/PHP-8.4%2B-777BB4.svg)](https://www.php.net/)
 [![Laravel](https://img.shields.io/badge/Laravel-13.x-FF2D20.svg)](https://laravel.com/)
+[![Tests](https://github.com/rayusamBoy/laravel-permission-kit/actions/workflows/tests.yml/badge.svg)](https://github.com/rayusamBoy/laravel-permission-kit/actions/workflows/tests.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE.md)
 
 **Laravel Permission Kit** automatically discovers, synchronizes, and enforces [Spatie Laravel Permission](https://github.com/spatie/laravel-permission) permissions from controller methods.
@@ -46,9 +47,9 @@ It reduces repetitive permission declarations while keeping Spatie responsible f
 
 | Dependency | Supported version |
 | --- | --- |
-| PHP | `^8.3` |
+| PHP | `^8.4` |
 | Laravel / Illuminate | `^13.0` |
-| Spatie Laravel Permission | `^7.0` or `^8.0` |
+| Spatie Laravel Permission | `^8.0` |
 
 ### Development
 

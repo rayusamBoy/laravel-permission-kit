@@ -1,7 +1,9 @@
 <?php
 
 use PermissionKit\Services\PermissionCollector;
+use PermissionKit\Services\PermissionManifest;
 use PermissionKit\Services\PermissionSyncService;
+use PermissionKit\Support\PermissionDefinition;
 use Spatie\Permission\Models\Permission;
 
 it('creates permissions in spatie table', function () {
@@ -77,4 +79,58 @@ it('supports dry-run through the command', function () {
     $this->artisan('permission-kit:sync', ['--dry-run' => true])->assertSuccessful();
 
     $this->assertDatabaseMissing('permissions', ['name' => 'users.view']);
+});
+
+it('syncs only the selected context when using an existing manifest', function () {
+    $directory = sys_get_temp_dir().'/permission-kit-sync-tests/'.uniqid();
+    $manifestPath = "$directory/permissions.php";
+
+    $manifest = new PermissionManifest($manifestPath);
+
+    $manifest->save(collect([
+        new PermissionDefinition(
+            name: 'central.users.view',
+            label: 'View Users',
+            description: null,
+            context: 'central',
+            controller: 'UserController',
+            method: 'index',
+        ),
+        new PermissionDefinition(
+            name: 'reports.view',
+            label: 'View Reports',
+            description: null,
+            context: 'tenant',
+            controller: 'ReportController',
+            method: 'index',
+        ),
+    ]));
+
+    $this->app->instance(PermissionManifest::class, $manifest);
+
+    try {
+        $this->artisan('permission-kit:sync', [
+            '--context' => 'central',
+        ])
+            ->expectsOutputToContain('Processed 1 permission(s).')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('permissions', [
+            'name' => 'central.users.view',
+            'guard_name' => 'web',
+        ]);
+
+        $this->assertDatabaseMissing('permissions', [
+            'name' => 'reports.view',
+            'guard_name' => 'web',
+        ]);
+    } finally {
+        if (is_file($manifestPath)) {
+            unlink($manifestPath);
+        }
+
+        if (is_dir($directory)) {
+            rmdir($directory);
+        }
+    }
 });

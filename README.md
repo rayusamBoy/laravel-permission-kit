@@ -152,6 +152,11 @@ class UserController extends Controller
         // Requires users.view
     }
 
+    public function list()
+    {
+        // Requires users.view
+    }
+
     public function store()
     {
         // Requires users.create
@@ -169,7 +174,7 @@ class UserController extends Controller
 }
 ```
 
-When the package enforcement is enabled, the `EnforceControllerPermissions` middleware is automatically appended to the configured middleware groups.
+When package enforcement is enabled, the `EnforceControllerPermissions` middleware is automatically appended to the configured middleware groups.
 
 The middleware checks whether the routed controller uses `AuthorizesPermissions`. Controllers without the trait are not subject to this automatic enforcement.
 
@@ -272,6 +277,28 @@ public function export()
     // Requires users.export
 }
 ```
+
+### Method precedence
+
+Multiple controller methods can map to the same permission. For example, both `index()` and `list()` map to `users.view`.
+
+When this happens, Permission Kit uses the order of entries in `method_map` to determine which method takes precedence.
+
+The first configured method that exists is selected. If no configured method matches, the first discovered definition is retained.
+
+For example:
+
+```php
+'method_map' => [
+    'list' => 'view',
+    'index' => 'view',
+    'show' => 'show',
+],
+```
+
+If a controller contains both `list()` and `index()`, `list()` takes precedence because it appears first in the configuration.
+
+This allows applications to control which method supplies the permission definition and its metadata.
 
 ### Snake case and camel case
 
@@ -599,12 +626,14 @@ class StudentController extends Controller
 
 The package appends `EnforceControllerPermissions` to the configured middleware groups. It inspects the routed controller and resolves the required permission without instantiating the controller itself.
 
-The permission is resolved in this order:
+For controllers using the `AuthorizesPermissions` trait, the required permission is resolved in the following order:
 
-1. A permission explicitly attached to the route action.
-2. A `#[Permission]` method attribute.
-3. The permission manifest, when available.
-4. The configured naming strategy.
+1. An explicitly assigned permission on the route action.
+2. A `#[Permission]` attribute on the controller method.
+3. The permission manifest, if a matching entry exists.
+4. The configured naming strategy, as a fallback when no matching manifest entry exists.
+
+The manifest takes precedence over dynamically generated permission names, while explicit route permissions and method attributes take precedence over the manifest.
 
 The resolved permission is checked through the authenticated user's authorization system.
 
@@ -637,7 +666,7 @@ Route::delete('/users/{user}', [
 ])->middleware('permission.kit:users.delete');
 ```
 
-### Check any-of permissions in Blade
+### Any-of permissions
 
 Separate permissions with `|` or `,` when any one permission should grant access:
 
@@ -688,7 +717,7 @@ Permission Kit provides Blade directives for checking permissions.
 @endpermissionKit
 ```
 
-### Any-of permissions
+### Check Any-of permissions
 
 ```blade
 @permissionKitAny(['users.update', 'users.delete'])
@@ -698,7 +727,7 @@ Permission Kit provides Blade directives for checking permissions.
 @endpermissionKitAny
 ```
 
-### Require all Blade permissions
+### Require all permissions
 
 ```blade
 @permissionKitAll(['users.view', 'users.update'])
@@ -774,7 +803,7 @@ PermissionKit::isGranted('users.view');
 $permissions = PermissionKit::all();
 ```
 
-Filter by context prefix:
+Filter by context:
 
 ```php
 $permissions = PermissionKit::all('central');
@@ -869,7 +898,7 @@ Available options:
 
 | Option | Description |
 | --- | --- |
-| `--context=` | Restrict synchronization to a context when scanning. |
+| `--context=` | Restrict synchronization to the specified context. |
 | `--dry-run` | Preview changes without writing to the database. |
 | `--prune` | Remove eligible orphaned permissions when pruning is enabled. |
 | `--mode=` | Override the configured synchronization mode. |
@@ -896,6 +925,8 @@ php artisan permission-kit:sync --mode=overwrite
 php artisan permission-kit:sync --prune --dry-run
 ```
 
+The `--context` option also filters definitions when an existing manifest is used. Only definitions belonging to the selected context are synchronized.
+
 Synchronization modes:
 
 | Mode | Behavior |
@@ -907,6 +938,14 @@ Synchronization modes:
 When the optional metadata columns are not installed, synchronization still works with permission names and guard names.
 
 The synchronization service clears Spatie's permission cache before and after database writes.
+
+### Duplicate permission names across contexts
+
+The manifest and resolver retain definitions independently for each context. However, Spatie identifies permissions by name and guard, not by Permission Kit context.
+
+If two contexts contain the same permission name, the synchronization service resolves competing definitions and synchronizes only one permission for that name and guard.
+
+The first definition in the resolved context order supplies the metadata used for synchronization. If separate contexts need independent permission records, use distinct permission names, such as `central.users.view` and `users.view`.
 
 ### `permission-kit:prune`
 
@@ -958,7 +997,7 @@ Generate or update it:
 php artisan permission-kit:scan --save
 ```
 
-The manifest contains definitions grouped by context, resource, and method.
+The manifest contains definitions grouped by **context, resource, and method**.
 
 Example:
 
@@ -966,6 +1005,18 @@ Example:
 <?php
 
 return [
+    'central' => [
+        'users' => [
+            'index' => [
+                'permission' => 'central.users.view',
+                'label' => 'View Users',
+                'description' => 'Display registered users.',
+                'controller' => 'UserController',
+                'method' => 'index',
+            ],
+        ],
+    ],
+
     'tenant' => [
         'users' => [
             'index' => [
@@ -980,7 +1031,19 @@ return [
 ];
 ```
 
-You can edit labels, descriptions, and permission names directly.
+### Context grouping and permission prefixes
+
+The top-level manifest keys identify contexts. Permission prefixes affect the generated permission name, not the manifest grouping.
+
+For example:
+
+- `central` remains the manifest context key.
+- `central.users.view` is the permission name when the central context prefix is `central`.
+- `users.view` is the permission name when the tenant context has no prefix.
+
+This distinction allows the same resource and method to be represented independently in different contexts.
+
+You can edit labels and descriptions directly. Permission names are generated automatically and should remain unchanged.
 
 Then synchronize:
 
@@ -996,21 +1059,13 @@ When a permission manifest exists, the synchronization command uses its definiti
 php artisan permission-kit:sync
 ```
 
-#### Known limitation — Context filtering
-
-Currently, the `--context` option does not filter entries when synchronization uses an existing manifest.
-
-For example:
+To synchronize only one context:
 
 ```bash
 php artisan permission-kit:sync --context=tenant
 ```
 
-If the manifest contains both `tenant` and `central` definitions, **both contexts will be synchronized**. The command does not currently restrict synchronization to the requested context.
-
-This is a known limitation of the current implementation. Context-aware manifest filtering is planned for a future update.
-
-**Recommendation:** When synchronizing separate central and tenant databases, be aware that a multi-context manifest may synchronize definitions from both contexts. Ensure the target database and permission configuration are appropriate before running the command.
+The command filters the manifest definitions to the selected context before synchronization.
 
 ### Manifest merge behavior
 
@@ -1206,17 +1261,27 @@ Run the test suite:
 composer test
 ```
 
+Check code formatting:
+
+```bash
+vendor/bin/pint --test
+```
+
 The package tests cover the main functionality, including:
 
 - Permission name generation and method mapping.
+- Configured method precedence when multiple methods map to the same permission.
+- Permission definition resolution within and across contexts.
 - Permission attributes and skip behavior.
 - Context configuration.
+- Manifest grouping, merging, and context filtering.
 - Controller enforcement.
 - Explicit route middleware.
 - Blade authorization directives.
 - Facade methods.
 - Permission scanning.
 - Permission synchronization.
+- Duplicate permission names across contexts.
 - Dry-run behavior and pruning.
 
 ---

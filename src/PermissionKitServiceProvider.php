@@ -6,6 +6,7 @@ namespace PermissionKit;
 
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use PermissionKit\Context\DefaultContextResolver;
 use PermissionKit\Contracts\ContextResolver;
@@ -50,6 +51,15 @@ class PermissionKitServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Blade::if('permissionKit', fn (string $permission): bool => $this->app->make(PermissionKit::class)->can($permission)
+        );
+
+        Blade::if('permissionKitAny', fn (array $permissions): bool => $this->app->make(PermissionKit::class)->canAny($permissions)
+        );
+
+        Blade::if('permissionKitAll', fn (array $permissions): bool => $this->app->make(PermissionKit::class)->canAll($permissions)
+        );
+
         $this->publishes([
             __DIR__.'/../config/permission-kit.php' => config_path('permission-kit.php'),
         ], 'permission-kit-config');

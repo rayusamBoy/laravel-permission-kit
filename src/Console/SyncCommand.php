@@ -23,8 +23,13 @@ class SyncCommand extends Command
     {
         // Prefer the manifest when it exists — it holds user-edited labels/descriptions.
         $definitions = $manifest->exists()
-            ? $manifest->toDefinitions()
-            : $collector->collect($this->option('context'));
+        ? $manifest->toDefinitions()->when(
+            $this->option('context') !== null,
+            fn ($definitions) => $definitions
+                ->where('context', $this->option('context'))
+                ->values()
+        )
+        : $collector->collect($this->option('context'));
 
         if ($definitions->isEmpty()) {
             $this->warn('No permissions to sync.');
